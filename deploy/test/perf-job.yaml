@@ -1,0 +1,24 @@
+# scripts/perf.sh creates the ConfigMap.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: perf
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: [run, --quiet, --no-color, /perf/token-retrieval.js]
+          env:
+            - {name: BASE_URL, value: "http://integration-aggregator:8080"}
+            - {name: OIDC_URL, value: "http://mock-oidc.integration-aggregator.svc.cluster.local:8080"}
+          volumeMounts:
+            - {name: script, mountPath: /perf}
+      volumes:
+        - name: script
+          configMap: {name: perf}

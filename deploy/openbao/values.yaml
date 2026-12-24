@@ -1,0 +1,31 @@
+# Values for the upstream openbao/openbao chart. scripts/up.sh sets the image tag.
+injector:
+  enabled: false
+
+server:
+  image:
+    registry: docker.io
+    repository: library/openbao-oauthapp
+    pullPolicy: IfNotPresent
+  # The chart's default, OnDelete, would ignore image and config changes.
+  updateStrategyType: RollingUpdate
+
+  # Dev mode: in-memory storage, unsealed automatically, no TLS. See DESIGN.md.
+  dev:
+    enabled: true
+    devRootToken: ""
+  # The real root token is random and comes from a Secret that `make up` creates.
+  # OpenBao prefers this variable over the VAULT_ one the chart sets from devRootToken.
+  extraSecretEnvironmentVars:
+    - envName: BAO_DEV_ROOT_TOKEN_ID
+      secretName: openbao-root-token
+      secretKey: token
+  extraArgs: "-dev-no-store-token -dev-plugin-dir=/openbao/plugins"
+
+  # Lets OpenBao validate service account tokens for its Kubernetes auth method.
+  authDelegator:
+    enabled: true
+
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 512Mi}

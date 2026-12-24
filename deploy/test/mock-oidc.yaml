@@ -1,0 +1,63 @@
+# Local OIDC provider for `make smoke` and `make perf`. Logs everyone in without a prompt,
+# so it is never part of `make up`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mock-oidc
+data:
+  # Issuer "default" gives one-hour tokens. "shortlived" gives 20-second tokens, which lets
+  # the smoke test watch the plugin refresh one.
+  config.json: |
+    {
+      "interactiveLogin": false,
+      "tokenCallbacks": [
+        {
+          "issuerId": "shortlived",
+          "tokenExpiry": 20,
+          "requestMappings": [
+            {"requestParam": "grant_type", "match": "*", "claims": {"sub": "alice"}}
+          ]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-oidc
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: mock-oidc}
+  template:
+    metadata:
+      labels: {app: mock-oidc}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mock-oidc
+          image: ghcr.io/navikt/mock-oauth2-server:6.1.4
+          env:
+            - {name: JSON_CONFIG_PATH, value: /config/config.json}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /isalive, port: http}
+            periodSeconds: 2
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+      volumes:
+        - name: config
+          configMap: {name: mock-oidc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-oidc
+spec:
+  selector: {app: mock-oidc}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

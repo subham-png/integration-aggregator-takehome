@@ -1,0 +1,8 @@
+apiVersion: v2
+name: integration-aggregator
+description: Hands out users' OAuth access tokens, held and refreshed by OpenBao
+type: application
+# CI replaces both versions when it publishes; see .github/workflows/ci.yml.
+version: 0.1.0
+appVersion: "dev"
+kubeVersion: ">=1.30.0-0"

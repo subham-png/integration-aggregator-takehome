@@ -1,0 +1,8 @@
+Reach the service at {{ .Values.publicUrl }} with:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "aggregator.name" . }} 8080:{{ .Values.service.port }}
+{{- if gt (int .Values.replicaCount) 1 }}
+
+WARNING: replicaCount is {{ .Values.replicaCount }}. State is kept in memory per pod, so
+callbacks and request polls that reach a different pod will fail.
+{{- end }}

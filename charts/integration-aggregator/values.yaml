@@ -1,0 +1,58 @@
+image:
+  repository: integration-aggregator
+  tag: ""  # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Keep this at 1. OAuth states and async requests live in process memory, so a second
+# replica would answer 404 for work the first one accepted. See DESIGN.md.
+replicaCount: 1
+
+# Base URL the user's browser can reach. Providers redirect to <publicUrl>/callback.
+publicUrl: http://localhost:8080
+
+openbao:
+  address: http://openbao.openbao.svc.cluster.local:8200
+  mount: oauth2
+  # Kubernetes auth role to log in with, and the audience that role expects.
+  role: integration-aggregator
+  audience: openbao
+
+config:
+  workerCount: 8
+  queueSize: 1000
+  resultTtlSeconds: 60
+  stateTtlSeconds: 600
+
+service:
+  type: ClusterIP
+  port: 8080
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 96Mi
+  limits:
+    cpu: "1"
+    memory: 256Mi
+
+probes:
+  startup:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 1
+    failureThreshold: 30
+  # Local check only: restarting this pod would not fix an OpenBao outage.
+  liveness:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 10
+    timeoutSeconds: 3
+  # Includes OpenBao: without it, no route can do its job.
+  readiness:
+    httpGet: {path: /readyz, port: http}
+    periodSeconds: 5
+    timeoutSeconds: 3
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
