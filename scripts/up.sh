@@ -2,7 +2,7 @@
 # Bring up minikube, OpenBao with the oauthapp plugin, and the service. Safe to re-run.
 source "$(dirname "$0")/lib.sh"
 source "$ROOT/deploy/openbao/versions.env"
-require minikube kubectl helm curl tar openssl
+require docker minikube kubectl helm curl tar openssl
 
 start_cluster() {
   if minikube -p "$PROFILE" status >/dev/null 2>&1; then
@@ -66,13 +66,7 @@ deploy_service() {
     repository=$APP
     # The tag is a digest of the source: same code, same tag, nothing to redeploy.
     tag="$(digest_paths Dockerfile requirements.txt src | cut -c1-12)"
-    # Build from a folder holding only what the image needs. minikube reads .dockerignore
-    # differently from Docker, so the build does not rely on it.
-    local context="$ROOT/.cache/app-image"
-    rm -rf "$context"
-    mkdir -p "$context"
-    cp -R "$ROOT/Dockerfile" "$ROOT/requirements.txt" "$ROOT/src" "$context/"
-    build_image "$repository:$tag" "$context"
+    build_image "$repository:$tag" "$ROOT"
   fi
   [[ -z "${CHART_VERSION:-}" ]] || args+=(--version "$CHART_VERSION")
   ensure_namespace "$APP_NS"

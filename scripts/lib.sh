@@ -43,7 +43,7 @@ ensure_namespace() {
 # first match, and with pipefail the command it cuts off would count as a failure.
 image_exists() { grep -q "/$1\$" <<<"$(minikube -p "$PROFILE" image ls)"; }
 
-# Build inside the cluster, so no local Docker or registry is needed.
+# Build with the local Docker, then load the finished image into the cluster.
 build_image() { # name:tag, context directory
   local image=$1 context=$2
   if image_exists "$image"; then
@@ -51,9 +51,14 @@ build_image() { # name:tag, context directory
     return
   fi
   log "building image $image"
-  minikube -p "$PROFILE" image build -t "$image" "$context"
-  # minikube has been known to exit 0 after a failed build.
-  image_exists "$image" || die "image $image did not build"
+  local archive="$ROOT/.cache/image.tar"
+  mkdir -p "$ROOT/.cache"
+  BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker build -t "$image" "$context"
+  docker save -o "$archive" "$image"
+  minikube -p "$PROFILE" image load "$archive"
+  rm -f "$archive"
+  # minikube can exit 0 after a failed load.
+  image_exists "$image" || die "image $image did not load"
 }
 
 # `helm upgrade` always creates a new revision, even when nothing changed. To make a second

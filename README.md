@@ -8,7 +8,7 @@ and do the OAuth. This service registers providers, drives consent, and serves t
 
 ## Run it
 
-You need minikube, kubectl, Helm, curl and openssl.
+You need Docker, minikube, kubectl, Helm, curl and openssl.
 
 ```sh
 make up            # minikube, OpenBao with the plugin, and the service; safe to re-run
