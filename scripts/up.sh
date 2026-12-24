@@ -66,7 +66,13 @@ deploy_service() {
     repository=$APP
     # The tag is a digest of the source: same code, same tag, nothing to redeploy.
     tag="$(digest_paths Dockerfile requirements.txt src | cut -c1-12)"
-    build_image "$repository:$tag" "$ROOT"
+    # Build from a folder holding only what the image needs. minikube reads .dockerignore
+    # differently from Docker, so the build does not rely on it.
+    local context="$ROOT/.cache/app-image"
+    rm -rf "$context"
+    mkdir -p "$context"
+    cp -R "$ROOT/Dockerfile" "$ROOT/requirements.txt" "$ROOT/src" "$context/"
+    build_image "$repository:$tag" "$context"
   fi
   [[ -z "${CHART_VERSION:-}" ]] || args+=(--version "$CHART_VERSION")
   ensure_namespace "$APP_NS"
