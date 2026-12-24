@@ -23,7 +23,8 @@ It uses its own minikube profile, `integration-aggregator`, and leaves other clu
 1. [Create an OAuth app](https://github.com/settings/developers) with the callback URL
    `http://localhost:8080/callback`.
 2. `cp .env.example .env` and fill in the client ID and secret.
-3. Run `make port-forward` in one terminal and `make demo PROVIDER=github` in another.
+3. Run `make port-forward` in one terminal and `make demo PROVIDER=github` in another. The demo
+   needs Go 1.27 or later.
 
 ## API
 
@@ -50,8 +51,9 @@ curl localhost:8080/requests/<id>
 
 | Path | Contents |
 |---|---|
-| `src/aggregator/` | The service. Start with `api.py`, then `token_requests.py` and `openbao.py` |
-| `tests/` | Unit tests against a fake OpenBao; `tests/e2e/` runs in the cluster |
+| `cmd/aggregator/` | The service's entry point |
+| `internal/` | The service. Start with `api`, then `tokenrequest` and `openbao` |
+| `cmd/smoke/`, `cmd/demo/` | The in-cluster end-to-end test, and the real-provider walkthrough |
 | `charts/integration-aggregator/` | Helm chart |
 | `deploy/openbao/` | OpenBao image, chart values, policy and pinned versions |
 | `scripts/` | What the Makefile runs |
@@ -60,8 +62,7 @@ curl localhost:8080/requests/<id>
 ## Development
 
 ```sh
-pip install -r requirements-dev.txt
-make test lint
+make lint test   # needs Go 1.27 or later
 ```
 
 CI runs these, then `make up` twice, the smoke test and the load test on a fresh minikube. On the

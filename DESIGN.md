@@ -3,9 +3,9 @@
 ## Architecture
 
 ```
-caller ──HTTP──> aggregator (1 replica, FastAPI) ──HTTP──> OpenBao + oauthapp plugin ──> provider
+caller ──HTTP──> aggregator (1 replica, Go) ──HTTP──> OpenBao + oauthapp plugin ──> provider
                  ├─ routes: validate, enqueue, answer
-                 └─ 8 worker tasks: read tokens from OpenBao
+                 └─ 8 worker goroutines: read tokens from OpenBao
 ```
 
 The service implements no OAuth. It asks the plugin for the authorization URL, hands it the
@@ -20,20 +20,22 @@ refreshes tokens.
 
 ## Decisions
 
-- **Async requests.** `GET /{provider}/{user}` puts a request on a bounded queue and returns
-  202. Each ID is enqueued once and taken by one worker, so nothing is fulfilled twice. A full
+- **Async requests.** `GET /{provider}/{user}` puts a request on a buffered channel and returns
+  202. Each ID is sent once and received by one worker, so nothing is fulfilled twice. A full
   queue answers 503 instead of accepting work it might drop. Workers retry when OpenBao is
-  unavailable, and any other error fails that one request without stopping the worker.
+  unavailable. Any other error fails that one request.
+- **Standard library only.** The service has no Go dependencies: `net/http` covers routing and
+  the OpenBao client, and `testing/synctest` tests timeouts and retries without real waiting.
 - **OpenBao login.** The pod uses Kubernetes auth with a token valid only for OpenBao, so
   there is no OpenBao credential to distribute. [Its policy](deploy/openbao/policy.hcl) allows
   writing servers, creating authorization URLs, and writing and reading credentials. It cannot
   list, delete, or read server configs.
 - **Credential names** are `{provider}_{user}`. Provider names may not contain `_`, so two
   different pairs can never map to the same credential.
-- **Leaks closed on purpose.** uvicorn's access log would print the OAuth code and state, so it
-  is off, and ours logs route templates. FastAPI's 422 response would echo a client secret, so
-  it is replaced. OpenBao error bodies are never logged or returned. `make smoke` searches the
-  service and OpenBao logs for secrets after every run.
+- **Leaks closed on purpose.** Logs contain the route pattern and never the URL, which would hold
+  the OAuth code and state, or a request ID. JSON decoding errors are replaced, because they could
+  quote a client secret. OpenBao error bodies are never logged or returned. `make smoke` searches
+  the service and OpenBao logs for secrets after every run.
 - **Second provider.** CI uses navikt/mock-oauth2-server through the same `POST /providers`.
   `github`, `google`, `gitlab` and any `oidc` issuer are supported.
 

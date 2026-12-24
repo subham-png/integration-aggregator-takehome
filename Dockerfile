@@ -1,15 +1,20 @@
-FROM python:3.13-slim
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+ARG TARGETOS TARGETARCH
+WORKDIR /src
+COPY go.mod ./
+COPY cmd/ cmd/
+COPY internal/ internal/
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/aggregator ./cmd/smoke
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
-WORKDIR /app
+# Used only by scripts/smoke.sh.
+FROM gcr.io/distroless/static-debian12:nonroot AS smoke
+COPY --from=build /out/smoke /smoke
+ENTRYPOINT ["/smoke"]
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY src/ .
-
+# Last, so it is what a plain `docker build` produces.
+FROM gcr.io/distroless/static-debian12:nonroot AS service
+COPY --from=build /out/aggregator /aggregator
 USER 10001:10001
 EXPOSE 8080
-
-# One process only: provider, state and request data live in its memory.
-# uvicorn's access log is off because it would print OAuth codes; see main.py.
-CMD ["uvicorn", "aggregator.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]
+ENTRYPOINT ["/aggregator"]

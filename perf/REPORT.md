@@ -15,20 +15,19 @@ with 2 CPUs, shared by the service, OpenBao, the OIDC provider and k6 itself.
 
 | Concurrent callers | Tokens | Token p50 | Token p95 | Token max | 202 p50 | 202 p95 |
 |---|---|---|---|---|---|---|
-| 1 | 72/s | 15.0 ms | 18.0 ms | 23.0 ms | 1.9 ms | 4.0 ms |
-| 10 | 366/s | 25.0 ms | 50.0 ms | 121.0 ms | 8.7 ms | 19.5 ms |
-| 50 | 223/s | 220.0 ms | 348.0 ms | 617.0 ms | 35.5 ms | 70.3 ms |
+| 1 | 104/s | 11.0 ms | 13.0 ms | 35.0 ms | 0.3 ms | 1.8 ms |
+| 10 | 727/s | 13.0 ms | 20.0 ms | 71.0 ms | 0.8 ms | 5.7 ms |
+| 50 | 1069/s | 44.0 ms | 82.0 ms | 229.0 ms | 8.3 ms | 28.2 ms |
 
 No request failed or was lost.
 
 ## What it says
 
-- With one caller, most of the 15 ms is the 10 ms poll interval, not work.
-- Throughput peaks somewhere between 1 and 50 callers and is **lower at 50 than at 10**.
-  Past saturation, callers that are still waiting keep polling, and those polls compete
-  with token work for the same single Python process and the same 2 CPUs.
-- The first fix would be fewer polls: let `GET /requests/{id}` wait briefly for the result
-  (long polling), or have clients back off. More workers would not add CPU.
+- With one caller, most of the 11 ms is the 10 ms poll interval, not work.
+- From 10 to 50 callers, throughput grows by about half while p50 more than triples. The test is
+  reaching the limit of this machine, so extra callers mostly add waiting.
+- The first improvement would be fewer polls: let `GET /requests/{id}` wait briefly for the result
+  (long polling), or have clients back off.
 
 ## Limits of this test
 

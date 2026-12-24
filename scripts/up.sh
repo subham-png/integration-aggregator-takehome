@@ -64,8 +64,7 @@ deploy_service() {
   local chart="${CHART:-$ROOT/charts/$APP}" args=()
   if [[ -z "$repository" ]]; then
     repository=$APP
-    # The tag is a digest of the source: same code, same tag, nothing to redeploy.
-    tag="$(digest_paths Dockerfile requirements.txt src | cut -c1-12)"
+    tag="$(source_tag)"
     build_image "$repository:$tag" "$ROOT"
   fi
   [[ -z "${CHART_VERSION:-}" ]] || args+=(--version "$CHART_VERSION")

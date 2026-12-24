@@ -14,7 +14,7 @@ port-forward: ## Serve the API on http://localhost:8080 until interrupted
 	@scripts/port-forward.sh
 
 demo: ## Real-provider walkthrough: make demo PROVIDER=github (needs .env and port-forward)
-	@python3 scripts/demo.py $(or $(PROVIDER),github)
+	@go run ./cmd/demo $(or $(PROVIDER),github)
 
 smoke: ## End-to-end test in the cluster against a local OIDC provider
 	@scripts/smoke.sh
@@ -25,8 +25,9 @@ perf: ## Load test in the cluster; writes perf/results/report.md
 check-idempotent: ## Prove that another `make up` changes nothing
 	@scripts/check-idempotent.sh
 
-test: ## Unit tests (pip install -r requirements-dev.txt first)
-	@pytest -q
+test: ## Unit tests, with the race detector
+	@go test -race ./...
 
-lint: ## Lint and type-check
-	@ruff check . && ruff format --check . && mypy
+lint: ## Check formatting and run go vet
+	@test -z "$$(gofmt -l .)" || { gofmt -d .; exit 1; }
+	@go vet ./...

@@ -30,10 +30,13 @@ sha256() { # of stdin; macOS has shasum, most Linux distributions have sha256sum
 
 # Digest of the names and contents of some files and directories.
 digest_paths() {
-  (cd "$ROOT" && find "$@" -type f ! -name '*.pyc' | LC_ALL=C sort | while read -r file; do
+  (cd "$ROOT" && find "$@" -type f | LC_ALL=C sort | while read -r file; do
     printf '%s %s\n' "$file" "$(sha256 <"$file")"
   done) | sha256
 }
+
+# Same source, same tag, so there is nothing to rebuild or redeploy.
+source_tag() { digest_paths Dockerfile go.mod cmd internal | cut -c1-12; }
 
 ensure_namespace() {
   k get namespace "$1" >/dev/null 2>&1 || k create namespace "$1"
@@ -44,8 +47,9 @@ ensure_namespace() {
 image_exists() { grep -q "/$1\$" <<<"$(minikube -p "$PROFILE" image ls)"; }
 
 # Build with the local Docker, then load the finished image into the cluster.
-build_image() { # name:tag, context directory
+build_image() { # name:tag, context directory, extra docker build args...
   local image=$1 context=$2
+  shift 2
   if image_exists "$image"; then
     log "image $image is already built"
     return
@@ -53,7 +57,7 @@ build_image() { # name:tag, context directory
   log "building image $image"
   local archive="$ROOT/.cache/image.tar"
   mkdir -p "$ROOT/.cache"
-  BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker build -t "$image" "$context"
+  BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker build -t "$image" "$@" "$context"
   docker save -o "$archive" "$image"
   minikube -p "$PROFILE" image load "$archive"
   rm -f "$archive"

@@ -1,4 +1,4 @@
-# scripts/smoke.sh fills in IMAGE and creates the ConfigMap and Secret.
+# scripts/smoke.sh fills in IMAGE and creates the Secret.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -12,17 +12,11 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: smoke
-          # The service's own image already has Python and httpx.
           image: IMAGE
-          command: [python3, -u, /smoke/smoke.py]
+          imagePullPolicy: IfNotPresent
           env:
             - {name: BASE_URL, value: "http://integration-aggregator:8080"}
             - {name: OIDC_URL, value: "http://mock-oidc.integration-aggregator.svc.cluster.local:8080"}
             - name: CLIENT_SECRET
               valueFrom:
                 secretKeyRef: {name: smoke, key: client-secret}
-          volumeMounts:
-            - {name: script, mountPath: /smoke}
-      volumes:
-        - name: script
-          configMap: {name: smoke}
