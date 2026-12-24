@@ -1,0 +1,21 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*token*.txt
+*unseal*
+*root-token*
+kubeconfig*
+
+# Generated
+.cache/
+perf/results/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.tgz
